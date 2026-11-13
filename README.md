@@ -52,6 +52,18 @@ The committed projection `data/instruments-export.json` is written only by
 `scripts/project-instruments.ts` (`npm run project:instruments`); downstream
 copies sync the exact committed bytes.
 
+## Measurement principles
+
+One verified `InstrumentExport` definition serves SMS, Bench and web assessment;
+historical measurements remain bound to the exact instrument version and scoring
+that produced them. GiveCare-owned instruments are open for the field to adopt;
+third-party instruments remain inside their licenses, are never presented as
+GiveCare-owned, and stay unavailable here until redistribution is separately
+approved. BSFC-s is free-assessment-only and CWBS is not current product
+behavior. A verified privacy or validity failure goes to human review, never
+straight to public data. An organization-agnostic schema for arbitrary caregiver
+assessments remains a proposal, not a supported export contract.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
