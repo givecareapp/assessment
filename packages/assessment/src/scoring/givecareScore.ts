@@ -260,16 +260,10 @@ export function computeGiveCareScoreFromInstruments(
     }
   }
 
-  const merged = mergeDomainData(
-    ...baseSources,
-    ...(baseSources.length > 0 ? momentarySources : []),
-  )
-  const deepDive = mergeDomainData(...deepDiveSources)
-  for (const domain of GC_DOMAINS) {
-    const refinement = deepDive[domain]
-    if (refinement?.length) merged[domain] = [...(merged[domain] ?? []), ...refinement]
-  }
-  if (baseSources.length > 0 && momentarySources.length > 0) instruments.push('ema3')
+  if (baseSources.length === 0) return computeGiveCareScore({}, [])
+
+  const merged = mergeDomainData(...baseSources, ...momentarySources, ...deepDiveSources)
+  if (momentarySources.length > 0) instruments.push('ema3')
   return computeGiveCareScore(computeDomainScores(merged), instruments)
 }
 

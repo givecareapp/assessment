@@ -373,6 +373,14 @@ describe('computeGiveCareScoreFromInstruments', () => {
     expect(result.score).toBe(0)
   })
 
+  it('requires a structural baseline before a targeted branch contributes to the composite', () => {
+    const result = computeGiveCareScoreFromInstruments([
+      { instrument: 'gc_sdoh30', subscores: { 'GC4-2': 4, 'GC4-3': 4, 'GC4-4': 4, 'GC4-5': 4 } },
+      { instrument: 'ema3', subscores: { stress: 0, mood: 4, coping: 4 } },
+    ])
+    expect(result).toEqual(computeGiveCareScoreFromInstruments([]))
+  })
+
   it('uses targeted SDOH-30 answers to refine one matching domain', () => {
     const result = computeGiveCareScoreFromInstruments([
       {

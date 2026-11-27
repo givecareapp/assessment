@@ -67,6 +67,10 @@ invoke the builder or write the projection themselves.
 
 The GiveCare Score is a GC1-GC6 weighted composite. GC-SDOH-6 supplies the structural baseline, a completed targeted GC-SDOH-30 branch refines its matching domain, and EMA-3 updates the current health and emotional-wellbeing domains after that baseline exists. EMA-3 also retains its native reading. Higher values mean more capacity.
 
+Check `result.instruments.length` before showing a composite score. A length of zero means the baseline is missing. The numeric zero in this result is a placeholder. A measured score of zero includes its source instruments.
+
+Use `getSdoh30QuestionsForDomains` after GC-SDOH-6. It returns four additional items per selected domain. Use `getSdoh30NextChunk` when administering the full 30-item bank. That helper uses completed item IDs to track progress.
+
 ## Install
 
 ```bash
