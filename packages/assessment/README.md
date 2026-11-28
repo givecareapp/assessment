@@ -69,7 +69,7 @@ The GiveCare Score is a GC1-GC6 weighted composite. GC-SDOH-6 supplies the struc
 
 Check `result.instruments.length` before showing a composite score. A length of zero means the baseline is missing. The numeric zero in this result is a placeholder. A measured score of zero includes its source instruments.
 
-Use `getSdoh30QuestionsForDomains` after GC-SDOH-6. It returns four additional items per selected domain. Use `getSdoh30NextChunk` when administering the full 30-item bank. That helper uses completed item IDs to track progress.
+Use `getSdoh30QuestionsForDomains` after GC-SDOH-6. It returns four additional items per selected domain. Use `getSdoh30NextChunk` when administering the full 30-item bank (score standalone GC-SDOH-30 directly with `scoreInstrument`; `computeGiveCareScoreFromInstruments` always requires a GC-SDOH-6 structural baseline). That helper uses completed item IDs to track progress.
 
 ## Install
 
