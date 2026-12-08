@@ -67,7 +67,7 @@ invoke the builder or write the projection themselves.
 
 The GiveCare Score is a GC1-GC6 weighted composite. GC-SDOH-6 supplies the structural baseline, a completed targeted GC-SDOH-30 branch refines its matching domain, and EMA-3 updates the current health and emotional-wellbeing domains after that baseline exists. EMA-3 also retains its native reading. Higher values mean more capacity.
 
-Check `result.instruments.length` before showing a composite score. A length of zero means the baseline is missing. The numeric zero in this result is a placeholder. A measured score of zero includes its source instruments.
+Use a composite only when `result.status === 'measured'`. A baseline requires all six named answers, each an integer from 0 to 4. Incomplete or invalid baseline records do not contribute. A missing baseline returns `missing_baseline`, empty instruments, and the compatibility placeholder zero. A measured zero has status `measured`.
 
 Use `getSdoh30QuestionsForDomains` after GC-SDOH-6. It returns four additional items per selected domain. Use `getSdoh30NextChunk` when administering the full 30-item bank (score standalone GC-SDOH-30 directly with `scoreInstrument`; `computeGiveCareScoreFromInstruments` always requires a GC-SDOH-6 structural baseline). That helper uses completed item IDs to track progress.
 

@@ -236,6 +236,20 @@ export interface InstrumentResult {
   subscores: Record<string, number>
 }
 
+export type InstrumentScoreResult = GiveCareScoreResult & (
+  | { status: 'measured' }
+  | { status: 'missing_baseline'; score: 0 }
+)
+
+const baselineKeys = Object.keys(SDOH6_DOMAIN_MAP)
+
+function completeBaseline(subscores: Record<string, number>): boolean {
+  return Object.keys(subscores).length === baselineKeys.length && baselineKeys.every(key => {
+    const value = subscores[key]
+    return Object.hasOwn(subscores, key) && Number.isInteger(value) && value >= 0 && value <= 4
+  })
+}
+
 /**
  * Current GiveCare Score. GC-SDOH-6 supplies the six-domain base, completed
  * GC-SDOH-30 items refine their matching domains, and EMA-3 updates the health
@@ -243,13 +257,14 @@ export interface InstrumentResult {
  */
 export function computeGiveCareScoreFromInstruments(
   instrumentResults: InstrumentResult[]
-): GiveCareScoreResult {
+): InstrumentScoreResult {
   const baseSources: DomainData[] = []
   const deepDiveSources: DomainData[] = []
   const momentarySources: DomainData[] = []
   const instruments: string[] = []
 
   for (const result of instrumentResults) {
+    if (result.instrument === 'gc_sdoh6' && !completeBaseline(result.subscores)) continue
     const domainData = mapInstrumentToDomains(result.instrument, result.subscores)
     if (Object.keys(domainData).length === 0) continue
     if (result.instrument === 'gc_sdoh6') baseSources.push(domainData)
@@ -260,11 +275,11 @@ export function computeGiveCareScoreFromInstruments(
     }
   }
 
-  if (baseSources.length === 0) return computeGiveCareScore({}, [])
+  if (baseSources.length === 0) return { ...computeGiveCareScore({}, []), status: 'missing_baseline', score: 0 }
 
   const merged = mergeDomainData(...baseSources, ...momentarySources, ...deepDiveSources)
   if (momentarySources.length > 0) instruments.push('ema3')
-  return computeGiveCareScore(computeDomainScores(merged), instruments)
+  return { ...computeGiveCareScore(computeDomainScores(merged), instruments), status: 'measured' }
 }
 
 export interface EmaReadingResult {

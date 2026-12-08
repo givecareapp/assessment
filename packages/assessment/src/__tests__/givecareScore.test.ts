@@ -400,6 +400,34 @@ describe('computeGiveCareScoreFromInstruments', () => {
     expect(result.score).toBe(42)
   })
 
+  const keys = ['social', 'health', 'housing', 'financial', 'navigation', 'burnout']
+  const all = Object.fromEntries(keys.map(key => [key, 4]))
+  const score = (subscores: Record<string, number>) =>
+    computeGiveCareScoreFromInstruments([{ instrument: 'gc_sdoh6', subscores }])
+
+  it('distinguishes every incomplete baseline and invalid answer from a measured zero', () => {
+    for (let mask = 0; mask < 63; mask++) {
+      const partial = Object.fromEntries(keys.filter((_, n) => mask & (1 << n)).map(key => [key, 4]))
+      expect(score(partial)).toMatchObject({ status: 'missing_baseline', instruments: [] })
+    }
+    for (const social of [NaN, Infinity, -1, 0.5, 5]) {
+      expect(score({ ...all, social }).status).toBe('missing_baseline')
+    }
+    expect(score({ ...all, extra: 1 }).status).toBe('missing_baseline')
+    expect(score(all)).toMatchObject({ status: 'measured', score: 0 })
+  })
+
+  it('matches the independent integer reference on all 15,625 complete baselines', () => {
+    const weights = [2, 2, 1, 2, 1, 2]
+    for (let n = 0; n < 15625; n++) {
+      const values = keys.map((_, i) => Math.floor(n / 5 ** i) % 5)
+      const weighted = values.reduce((sum, raw, i) => sum + (4 - raw) * 25 * weights[i], 0)
+      const result = score(Object.fromEntries(keys.map((key, i) => [key, values[i]])))
+      expect(result.score).toBe(Math.floor((weighted + 5) / 10))
+      expect(result.status).toBe('measured')
+    }
+  })
+
   it('handles empty instrument list', () => {
     const result = computeGiveCareScoreFromInstruments([])
     expect(result.score).toBe(0)
