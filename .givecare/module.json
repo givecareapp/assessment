@@ -7,6 +7,7 @@
     {
       "id": "@givecare/tools.InstrumentExport",
       "path": "data/instruments-export.json",
+      "access": "public",
       "for": [
         "care-evals",
         "mira"

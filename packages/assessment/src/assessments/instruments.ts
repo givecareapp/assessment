@@ -7,7 +7,9 @@ export interface AssessmentQuestion {
   readonly prompt: string
   readonly min: number
   readonly max: number
-  readonly domain: string
+  readonly gcDomain: GCDomainCode
+  /** Set when a higher answer means more capacity; every other item is deficit-framed. */
+  readonly higherIsBetter?: true
 }
 
 export interface AssessmentInstrument {
@@ -20,6 +22,7 @@ export interface AssessmentInstrument {
 export interface AssessmentScore {
   score: number
   maxScore: number
+  /** Clamped answers, keyed by item id. */
   subscores: Record<string, number>
   /**
    * Routing grouping for the raw deficit total, from `toRiskBand`. Intended
@@ -29,14 +32,6 @@ export interface AssessmentScore {
    * carries an instrument-level claim.
    */
   riskBand: 'low' | 'moderate' | 'high' | 'critical'
-}
-
-export interface Sdoh30Question {
-  readonly id: string
-  readonly prompt: string
-  readonly min: number
-  readonly max: number
-  readonly gcDomain: GCDomainCode
 }
 
 function freezeItems<T extends object>(items: readonly T[]): readonly Readonly<T>[] {
@@ -61,42 +56,42 @@ const SDOH6: AssessmentInstrument = freezeInstrument({
       prompt: 'How much financial strain is caregiving causing?',
       min: 0,
       max: 4,
-      domain: 'financial',
+      gcDomain: 'GC4',
     },
     {
       id: 'social',
       prompt: 'How often do you feel alone in caregiving?',
       min: 0,
       max: 4,
-      domain: 'social',
+      gcDomain: 'GC1',
     },
     {
       id: 'health',
       prompt: 'How much has your own health worsened?',
       min: 0,
       max: 4,
-      domain: 'health',
+      gcDomain: 'GC2',
     },
     {
       id: 'housing',
       prompt: 'How unstable does your home situation feel?',
       min: 0,
       max: 4,
-      domain: 'housing',
+      gcDomain: 'GC3',
     },
     {
       id: 'navigation',
       prompt: 'How hard is it to navigate care systems right now?',
       min: 0,
       max: 4,
-      domain: 'navigation',
+      gcDomain: 'GC5',
     },
     {
       id: 'burnout',
       prompt: 'How overwhelmed do you feel today?',
       min: 0,
       max: 4,
-      domain: 'burnout',
+      gcDomain: 'GC6',
     },
   ],
 })
@@ -112,28 +107,30 @@ const EMA3: AssessmentInstrument = freezeInstrument({
       prompt: 'How stressed do you feel right now? (0=none, 4=extreme)',
       min: 0,
       max: 4,
-      domain: 'stress',
+      gcDomain: 'GC2',
     },
     {
       id: 'mood',
       prompt: 'How would you rate your mood right now? (0=very low, 4=great)',
       min: 0,
       max: 4,
-      domain: 'mood',
+      gcDomain: 'GC6',
+      higherIsBetter: true,
     },
     {
       id: 'coping',
       prompt: 'How well are you coping today? (0=not at all, 4=very well)',
       min: 0,
       max: 4,
-      domain: 'coping',
+      gcDomain: 'GC6',
+      higherIsBetter: true,
     },
   ],
 })
 
 // GC-SDOH-30: 30-item bank, administered as four additional questions in one
 // domain flagged by GC-SDOH-6.
-export const SDOH30_QUESTIONS: readonly Sdoh30Question[] = freezeItems([
+export const SDOH30_QUESTIONS: readonly AssessmentQuestion[] = freezeItems([
   // GC1: Social Support
   {
     id: 'GC1-1',
@@ -361,13 +358,7 @@ const SDOH30: AssessmentInstrument = freezeInstrument({
   instrument: 'gc_sdoh30',
   version: 'v2',
   title: 'GC-SDOH-30',
-  questions: SDOH30_QUESTIONS.map(({ id, prompt, min, max, gcDomain }) => ({
-    id,
-    prompt,
-    min,
-    max,
-    domain: gcDomain,
-  })),
+  questions: SDOH30_QUESTIONS,
 })
 
 const INSTRUMENTS: Readonly<Record<InstrumentName, AssessmentInstrument>> = Object.freeze({
@@ -422,7 +413,7 @@ export function scoreInstrument(
     const value = clamp(answers[question.id], question.min, question.max)
     total += value
     maxScore += question.max
-    subscores[question.domain] = (subscores[question.domain] ?? 0) + value
+    subscores[question.id] = value
   }
 
   return {
@@ -434,7 +425,7 @@ export function scoreInstrument(
 }
 
 /** Get the four additional GC-SDOH-30 questions for selected caregiver domains. */
-export function getSdoh30QuestionsForDomains(domains: readonly GCDomainCode[]): Sdoh30Question[] {
+export function getSdoh30QuestionsForDomains(domains: readonly GCDomainCode[]): AssessmentQuestion[] {
   const domainSet = new Set(domains)
   return SDOH30_QUESTIONS.filter(
     q => domainSet.has(q.gcDomain) && q.id !== QUICK6_SDOH30_REPRESENTATIVE_IDS[q.gcDomain]

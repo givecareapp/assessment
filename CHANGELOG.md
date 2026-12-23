@@ -6,6 +6,16 @@ All notable changes to `@givecare/tools` are documented here. The format follows
 
 ## [Unreleased]
 
+### Breaking
+
+- An unmeasured result has no score. `computeGiveCareScoreFromInstruments`
+  returns only `{ status: 'missing_baseline' }`; `computeGiveCareScore` and
+  `computeEmaReading` throw when nothing was answered.
+- Each item states `gcDomain` and, for EMA-3 mood and coping, `higherIsBetter`.
+  They replace `AssessmentQuestion.domain` and the `Sdoh30Question` type.
+- `scoreInstrument` keys `subscores` by item id for every instrument.
+  GC-SDOH-30 previously returned domain sums, which the composite misread.
+
 ### Removed
 
 - `@givecare/benefit-evidence` (0.1.0, never published to npm) moved to the

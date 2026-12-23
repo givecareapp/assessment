@@ -8,6 +8,7 @@ import {
   SDOH30_QUESTIONS,
   SDOH30_ITEM_IDS,
 } from '../assessments/instruments.js'
+import { computeDomainScores, mapInstrumentToDomains } from '../scoring/givecareScore.js'
 
 // ---------------------------------------------------------------------------
 // getInstrument
@@ -118,7 +119,7 @@ describe('scoreInstrument — SDOH-6', () => {
     expect(result.riskBand).toBe('high')
   })
 
-  it('populates subscores per domain', () => {
+  it('keys subscores by item', () => {
     const answers = {
       financial: 3, social: 1, health: 2,
       housing: 0, navigation: 4, burnout: 2,
@@ -231,18 +232,12 @@ describe('scoreInstrument — SDOH-30', () => {
     expect(result.riskBand).toBe('critical')
   })
 
-  it('aggregates subscores by domain', () => {
-    const answers: Record<string, number> = {}
-    for (const q of SDOH30_QUESTIONS) answers[q.id] = 0
-    // Set all GC1 questions to 3
-    answers['GC1-1'] = 3
-    answers['GC1-2'] = 3
-    answers['GC1-3'] = 3
-    answers['GC1-4'] = 3
-    answers['GC1-5'] = 3
-    const result = scoreInstrument('gc_sdoh30', 'v2', answers)
-    expect(result.subscores['GC1']).toBe(15) // 5 * 3
-    expect(result.subscores['GC2']).toBe(0)
+  it('keys subscores by item, so the domain mapper reads each answer', () => {
+    const answers = Object.fromEntries(SDOH30_QUESTIONS.map(q => [q.id, q.gcDomain === 'GC1' ? 1 : 0]))
+    const { subscores } = scoreInstrument('gc_sdoh30', 'v2', answers)
+    expect(subscores).toEqual(answers)
+    // Domain sums (GC1 = 5) used to be clamped to 4 and scored as the worst answer.
+    expect(computeDomainScores(mapInstrumentToDomains('gc_sdoh30', subscores)).GC1).toBe(75)
   })
 })
 

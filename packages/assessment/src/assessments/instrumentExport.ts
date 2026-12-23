@@ -1,5 +1,5 @@
 import { getInstrument, SDOH30_QUESTIONS } from './instruments.js'
-import { GC_DOMAIN_LABELS, GC_DOMAIN_WEIGHTS, SDOH6_DOMAIN_MAP, type GCDomainCode } from '../scoring/givecareScore.js'
+import { GC_DOMAIN_LABELS, GC_DOMAIN_WEIGHTS, type GCDomainCode } from '../scoring/givecareScore.js'
 
 /**
  * The shared, machine-readable projection of the public SDOH instruments.
@@ -45,7 +45,7 @@ export function buildInstrumentExport(): InstrumentExport {
   const gcSdoh6: ExportedQuestion[] = getInstrument('gc_sdoh6').questions.map(q => ({
     id: q.id,
     prompt: q.prompt,
-    gcDomain: SDOH6_DOMAIN_MAP[q.id],
+    gcDomain: q.gcDomain,
   }))
   const ema3: ExportedQuestion[] = getInstrument('ema3').questions.map(q => ({
     id: q.id,

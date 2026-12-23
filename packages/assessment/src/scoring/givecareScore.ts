@@ -1,4 +1,4 @@
-import type { InstrumentName, GCDomainCode } from '../assessments/instruments.js'
+import { getInstrument, listInstruments, type InstrumentName, type GCDomainCode } from '../assessments/instruments.js'
 import { days } from '../lib/time.js'
 
 export type { GCDomainCode }
@@ -23,19 +23,10 @@ export const GC_DOMAIN_WEIGHTS: Record<GCDomainCode, number> = {
   GC6: 0.2,
 }
 
-/**
- * GC-SDOH-6 item id -> GiveCare domain. One canonical decision site,
- * shared by `mapSdoh6ToDomains` and the instrument export (`buildInstrumentExport`)
- * so the mapping cannot drift between scoring and the published snapshot.
- */
-export const SDOH6_DOMAIN_MAP: Record<string, GCDomainCode> = {
-  social: 'GC1',
-  health: 'GC2',
-  housing: 'GC3',
-  financial: 'GC4',
-  navigation: 'GC5',
-  burnout: 'GC6',
-}
+/** GC-SDOH-6 item id -> GiveCare domain, as each item states it. */
+export const SDOH6_DOMAIN_MAP: Record<string, GCDomainCode> = Object.fromEntries(
+  getInstrument('gc_sdoh6').questions.map(q => [q.id, q.gcDomain])
+)
 
 export type Band = 'strong' | 'steady' | 'building' | 'needs_attention'
 
@@ -75,66 +66,36 @@ function normalizeItem(raw: number, min: number, max: number, invert: boolean): 
   return invert ? 1 - clamped : clamped
 }
 
-/** Map EMA-3 subscores to domains. stress → GC2 (inverted), mood+coping → GC6 (direct) */
 export function mapEma3ToDomains(subscores: Record<string, number>): DomainData {
-  const data: DomainData = {}
-  if (subscores.stress !== undefined) {
-    data.GC2 = [{ value: normalizeItem(subscores.stress, 0, 4, true), instrument: 'ema3' }]
-  }
-  const emotionalItems: DomainDataPoint[] = []
-  if (subscores.mood !== undefined) {
-    emotionalItems.push({ value: normalizeItem(subscores.mood, 0, 4, false), instrument: 'ema3' })
-  }
-  if (subscores.coping !== undefined) {
-    emotionalItems.push({ value: normalizeItem(subscores.coping, 0, 4, false), instrument: 'ema3' })
-  }
-  if (emotionalItems.length > 0) data.GC6 = emotionalItems
-  return data
+  return mapInstrumentToDomains('ema3', subscores)
 }
 
-/** Map GC-SDOH-6 subscores to domains. Deficit-framed (higher raw = worse). */
 export function mapSdoh6ToDomains(subscores: Record<string, number>): DomainData {
-  const data: DomainData = {}
-  for (const [key, domain] of Object.entries(SDOH6_DOMAIN_MAP)) {
-    if (subscores[key] !== undefined) {
-      data[domain] = [{ value: normalizeItem(subscores[key], 0, 4, true), instrument: 'gc_sdoh6' }]
-    }
-  }
-  return data
+  return mapInstrumentToDomains('gc_sdoh6', subscores)
 }
 
-/** Map GC-SDOH-30 responses to domain data points. Deficit-framed 0-4. */
 export function mapSdoh30ToDomains(
   responses: Array<{ questionId: string; value: number }>
 ): DomainData {
-  const data: DomainData = {}
-  for (const { questionId, value } of responses) {
-    const domain = questionId.split('-')[0] as GCDomainCode
-    if (!GC_DOMAINS.includes(domain)) continue
-    const normalized = normalizeItem(value, 0, 4, true)
-    if (!data[domain]) data[domain] = []
-    data[domain].push({ value: normalized, instrument: 'gc_sdoh30' })
-  }
-  return data
+  return mapInstrumentToDomains(
+    'gc_sdoh30',
+    Object.fromEntries(responses.map(({ questionId, value }) => [questionId, value]))
+  )
 }
 
-/** Route any instrument's subscores to the domain model. */
+/** Map answers, keyed by item id, to the domain each item states. Unknown ids are ignored. */
 export function mapInstrumentToDomains(
   instrument: InstrumentName,
   subscores: Record<string, number>
 ): DomainData {
-  switch (instrument) {
-    case 'ema3':
-      return mapEma3ToDomains(subscores)
-    case 'gc_sdoh6':
-      return mapSdoh6ToDomains(subscores)
-    case 'gc_sdoh30':
-      return mapSdoh30ToDomains(
-        Object.entries(subscores).map(([questionId, value]) => ({ questionId, value }))
-      )
-    default:
-      return {}
+  const data: DomainData = {}
+  const definition = listInstruments().find(candidate => candidate.instrument === instrument)
+  for (const { id, min, max, gcDomain, higherIsBetter } of definition?.questions ?? []) {
+    if (subscores[id] === undefined) continue
+    const value = normalizeItem(subscores[id], min, max, !higherIsBetter)
+    data[gcDomain] = [...(data[gcDomain] ?? []), { value, instrument }]
   }
+  return data
 }
 
 /** Merge multiple DomainData sources, concatenating data points per domain. */
@@ -188,6 +149,7 @@ export function computeGiveCareScore(
   domains: DomainScores,
   instruments: string[]
 ): GiveCareScoreResult {
+  if (Object.keys(domains).length === 0) throw new Error('computeGiveCareScore: no measured domain')
   let weightedSum = 0
   let totalWeight = 0
 
@@ -198,7 +160,7 @@ export function computeGiveCareScore(
     totalWeight += GC_DOMAIN_WEIGHTS[domain]
   }
 
-  const score = totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 0
+  const score = Math.round(weightedSum / totalWeight)
   const band = toBand(score)
   const confidence = getConfidence(instruments)
 
@@ -236,10 +198,9 @@ export interface InstrumentResult {
   subscores: Record<string, number>
 }
 
-export type InstrumentScoreResult = GiveCareScoreResult & (
-  | { status: 'measured' }
-  | { status: 'missing_baseline'; score: 0 }
-)
+export type InstrumentScoreResult =
+  | (GiveCareScoreResult & { status: 'measured' })
+  | { status: 'missing_baseline' }
 
 const baselineKeys = Object.keys(SDOH6_DOMAIN_MAP)
 
@@ -275,7 +236,7 @@ export function computeGiveCareScoreFromInstruments(
     }
   }
 
-  if (baseSources.length === 0) return { ...computeGiveCareScore({}, []), status: 'missing_baseline', score: 0 }
+  if (baseSources.length === 0) return { status: 'missing_baseline' }
 
   const merged = mergeDomainData(...baseSources, ...momentarySources, ...deepDiveSources)
   if (momentarySources.length > 0) instruments.push('ema3')
@@ -289,12 +250,9 @@ export interface EmaReadingResult {
 
 /** Native EMA-3 reading, retained alongside any baseline-anchored composite. */
 export function computeEmaReading(answers: Record<string, number>): EmaReadingResult {
-  const values = [
-    answers.stress === undefined ? undefined : normalizeItem(answers.stress, 0, 4, true),
-    answers.mood === undefined ? undefined : normalizeItem(answers.mood, 0, 4, false),
-    answers.coping === undefined ? undefined : normalizeItem(answers.coping, 0, 4, false),
-  ].filter((value): value is number => value !== undefined)
-  const score = values.length === 0 ? 0 : Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100)
+  const values = Object.values(mapEma3ToDomains(answers)).flat().map(point => point.value)
+  if (values.length === 0) throw new Error('computeEmaReading: no answered item')
+  const score = Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100)
   const band = toBand(score)
   return { score, band }
 }

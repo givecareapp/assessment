@@ -16,8 +16,10 @@ const sdoh6 = scoreInstrument('gc_sdoh6', 'v2', {
 })
 const score = computeGiveCareScoreFromInstruments([{ instrument: 'gc_sdoh6', subscores: sdoh6.subscores }])
 
-console.log(score.score)                 // 0-100; higher means more capacity
-console.log(flaggedDomains(score.domains)) // domains below the flag threshold, e.g. ['GC4', 'GC6']
+if (score.status === 'measured') {
+  console.log(score.score)                 // 0-100; higher means more capacity
+  console.log(flaggedDomains(score.domains)) // domains below the flag threshold, e.g. ['GC4', 'GC6']
+}
 ```
 
 Deterministic, offline, no account. `riskBand` and the composite bands are
@@ -67,7 +69,7 @@ invoke the builder or write the projection themselves.
 
 The GiveCare Score is a GC1-GC6 weighted composite. GC-SDOH-6 supplies the structural baseline, a completed targeted GC-SDOH-30 branch refines its matching domain, and EMA-3 updates the current health and emotional-wellbeing domains after that baseline exists. EMA-3 also retains its native reading. Higher values mean more capacity.
 
-Use a composite only when `result.status === 'measured'`. A baseline requires all six named answers, each an integer from 0 to 4. Incomplete or invalid baseline records do not contribute. A missing baseline returns `missing_baseline`, empty instruments, and the compatibility placeholder zero. A measured zero has status `measured`.
+Use a composite only when `result.status === 'measured'`. A baseline requires all six named answers, each an integer from 0 to 4. Incomplete or invalid baseline records do not contribute. A missing baseline returns only `missing_baseline`, with no score or band. A measured zero has status `measured`.
 
 Use `getSdoh30QuestionsForDomains` after GC-SDOH-6. It returns four additional items per selected domain. Use `getSdoh30NextChunk` when administering the full 30-item bank (score standalone GC-SDOH-30 directly with `scoreInstrument`; `computeGiveCareScoreFromInstruments` always requires a GC-SDOH-6 structural baseline). That helper uses completed item IDs to track progress.
 
@@ -110,7 +112,7 @@ const composite = computeGiveCareScoreFromInstruments([
 const emaReading = computeEmaReading({ stress: 2, mood: 3, coping: 2 })
 
 // Adaptive deep-dive: find flagged domains and get remaining targeted questions
-const flagged = flaggedDomains(composite.domains) // e.g. ['GC4', 'GC6']
+const flagged = composite.status === 'measured' ? flaggedDomains(composite.domains) : [] // e.g. ['GC4', 'GC6']
 const deepDiveQuestions = getSdoh30QuestionsForDomains(flagged)
 ```
 

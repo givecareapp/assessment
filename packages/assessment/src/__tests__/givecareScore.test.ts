@@ -158,7 +158,7 @@ describe('mapSdoh6ToDomains', () => {
 // mapSdoh30ToDomains
 // ---------------------------------------------------------------------------
 describe('mapSdoh30ToDomains', () => {
-  it('groups responses by domain prefix', () => {
+  it('groups responses by the domain each item states', () => {
     const data = mapSdoh30ToDomains([
       { questionId: 'GC1-1', value: 0 },
       { questionId: 'GC1-2', value: 2 },
@@ -175,8 +175,8 @@ describe('mapSdoh30ToDomains', () => {
     expect(data.GC1![0].value).toBe(1.0)
   })
 
-  it('skips invalid domain prefixes', () => {
-    const data = mapSdoh30ToDomains([{ questionId: 'XX-1', value: 2 }])
+  it('ignores ids that are not items', () => {
+    const data = mapSdoh30ToDomains([{ questionId: 'XX-1', value: 2 }, { questionId: 'GC1', value: 15 }])
     expect(Object.keys(data)).toHaveLength(0)
   })
 
@@ -292,9 +292,8 @@ describe('computeGiveCareScore', () => {
     expect(result.confidence).toBe('early_estimate')
   })
 
-  it('returns 0 when no domains have data', () => {
-    const result = computeGiveCareScore({}, [])
-    expect(result.score).toBe(0)
+  it('gives no score when no domain has data', () => {
+    expect(() => computeGiveCareScore({}, [])).toThrow('no measured domain')
   })
 
   it('separates supports and pressures correctly', () => {
@@ -324,9 +323,15 @@ describe('computeGiveCareScore', () => {
 // ---------------------------------------------------------------------------
 // computeGiveCareScoreFromInstruments (full pipeline)
 // ---------------------------------------------------------------------------
+function measured(results: Parameters<typeof computeGiveCareScoreFromInstruments>[0]) {
+  const result = computeGiveCareScoreFromInstruments(results)
+  if (result.status !== 'measured') throw new Error(result.status)
+  return result
+}
+
 describe('computeGiveCareScoreFromInstruments', () => {
   it('produces a score from SDOH-6 results', () => {
-    const result = computeGiveCareScoreFromInstruments([
+    const result = measured([
       {
         instrument: 'gc_sdoh6',
         subscores: {
@@ -342,7 +347,7 @@ describe('computeGiveCareScoreFromInstruments', () => {
   })
 
   it('lets EMA-3 update the current GiveCare Score without replacing the structural baseline', () => {
-    const result = computeGiveCareScoreFromInstruments([
+    const result = measured([
       {
         instrument: 'gc_sdoh6',
         subscores: {
@@ -369,8 +374,7 @@ describe('computeGiveCareScoreFromInstruments', () => {
         subscores: { stress: 0, mood: 4, coping: 4 },
       },
     ])
-    expect(result.instruments).toEqual([])
-    expect(result.score).toBe(0)
+    expect(result).toEqual({ status: 'missing_baseline' })
   })
 
   it('requires a structural baseline before a targeted branch contributes to the composite', () => {
@@ -382,7 +386,7 @@ describe('computeGiveCareScoreFromInstruments', () => {
   })
 
   it('uses targeted SDOH-30 answers to refine one matching domain', () => {
-    const result = computeGiveCareScoreFromInstruments([
+    const result = measured([
       {
         instrument: 'gc_sdoh6',
         subscores: {
@@ -408,7 +412,7 @@ describe('computeGiveCareScoreFromInstruments', () => {
   it('distinguishes every incomplete baseline and invalid answer from a measured zero', () => {
     for (let mask = 0; mask < 63; mask++) {
       const partial = Object.fromEntries(keys.filter((_, n) => mask & (1 << n)).map(key => [key, 4]))
-      expect(score(partial)).toMatchObject({ status: 'missing_baseline', instruments: [] })
+      expect(score(partial)).toEqual({ status: 'missing_baseline' })
     }
     for (const social of [NaN, Infinity, -1, 0.5, 5]) {
       expect(score({ ...all, social }).status).toBe('missing_baseline')
@@ -422,16 +426,13 @@ describe('computeGiveCareScoreFromInstruments', () => {
     for (let n = 0; n < 15625; n++) {
       const values = keys.map((_, i) => Math.floor(n / 5 ** i) % 5)
       const weighted = values.reduce((sum, raw, i) => sum + (4 - raw) * 25 * weights[i], 0)
-      const result = score(Object.fromEntries(keys.map((key, i) => [key, values[i]])))
-      expect(result.score).toBe(Math.floor((weighted + 5) / 10))
-      expect(result.status).toBe('measured')
+      const subscores = Object.fromEntries(keys.map((key, i) => [key, values[i]]))
+      expect(measured([{ instrument: 'gc_sdoh6', subscores }]).score).toBe(Math.floor((weighted + 5) / 10))
     }
   })
 
   it('handles empty instrument list', () => {
-    const result = computeGiveCareScoreFromInstruments([])
-    expect(result.score).toBe(0)
-    expect(result.instruments).toEqual([])
+    expect(computeGiveCareScoreFromInstruments([])).toEqual({ status: 'missing_baseline' })
   })
 })
 
@@ -439,6 +440,10 @@ describe('computeEmaReading', () => {
   it('normalizes stress, mood, and coping into a separate reading', () => {
     expect(computeEmaReading({ stress: 2, mood: 2, coping: 2 }).score).toBe(50)
     expect(computeEmaReading({ stress: 0, mood: 4, coping: 4 }).score).toBe(100)
+  })
+
+  it('gives no reading when no item is answered', () => {
+    expect(() => computeEmaReading({})).toThrow('no answered item')
   })
 })
 
