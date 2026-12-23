@@ -346,7 +346,7 @@ describe('computeGiveCareScoreFromInstruments', () => {
     expect(result.instruments).toEqual(['gc_sdoh6'])
   })
 
-  it('lets EMA-3 update the current GiveCare Score without replacing the structural baseline', () => {
+  it('excludes EMA-3 from the GiveCare Score composite even when a baseline exists', () => {
     const result = measured([
       {
         instrument: 'gc_sdoh6',
@@ -360,11 +360,11 @@ describe('computeGiveCareScoreFromInstruments', () => {
         subscores: { stress: 0, mood: 4, coping: 4 },
       },
     ])
-    expect(result.instruments).toEqual(['gc_sdoh6', 'ema3'])
-    expect(result.confidence).toBe('building')
-    expect(result.domains.GC2).toBe(75)
-    expect(result.domains.GC6).toBe(83)
-    expect(result.score).toBe(62)
+    expect(result.instruments).toEqual(['gc_sdoh6'])
+    expect(result.confidence).toBe('early_estimate')
+    expect(result.domains.GC2).toBe(50)
+    expect(result.domains.GC6).toBe(50)
+    expect(result.score).toBe(50)
   })
 
   it('keeps EMA-3 as a standalone reading until a structural baseline exists', () => {

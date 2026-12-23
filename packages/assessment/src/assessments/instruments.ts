@@ -411,7 +411,8 @@ export function scoreInstrument(
 
   for (const question of definition.questions) {
     const value = clamp(answers[question.id], question.min, question.max)
-    total += value
+    const deficit = question.higherIsBetter ? question.max - value : value
+    total += deficit
     maxScore += question.max
     subscores[question.id] = value
   }

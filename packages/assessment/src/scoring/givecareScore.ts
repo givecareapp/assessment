@@ -212,34 +212,32 @@ function completeBaseline(subscores: Record<string, number>): boolean {
 }
 
 /**
- * Current GiveCare Score. GC-SDOH-6 supplies the six-domain base, completed
- * GC-SDOH-30 items refine their matching domains, and EMA-3 updates the health
- * and emotional-wellbeing domains once a structural baseline exists.
+ * Current GiveCare Score. GC-SDOH-6 supplies the six-domain base and completed
+ * GC-SDOH-30 items refine their matching domains. EMA-3 is a standalone
+ * momentary reading (`computeEmaReading`) and is excluded from the composite.
  */
 export function computeGiveCareScoreFromInstruments(
   instrumentResults: InstrumentResult[]
 ): InstrumentScoreResult {
   const baseSources: DomainData[] = []
   const deepDiveSources: DomainData[] = []
-  const momentarySources: DomainData[] = []
   const instruments: string[] = []
 
   for (const result of instrumentResults) {
+    if (result.instrument === 'ema3') continue
     if (result.instrument === 'gc_sdoh6' && !completeBaseline(result.subscores)) continue
     const domainData = mapInstrumentToDomains(result.instrument, result.subscores)
     if (Object.keys(domainData).length === 0) continue
     if (result.instrument === 'gc_sdoh6') baseSources.push(domainData)
     if (result.instrument === 'gc_sdoh30') deepDiveSources.push(domainData)
-    if (result.instrument === 'ema3') momentarySources.push(domainData)
-    if (result.instrument !== 'ema3' && !instruments.includes(result.instrument)) {
+    if (!instruments.includes(result.instrument)) {
       instruments.push(result.instrument)
     }
   }
 
   if (baseSources.length === 0) return { status: 'missing_baseline' }
 
-  const merged = mergeDomainData(...baseSources, ...momentarySources, ...deepDiveSources)
-  if (momentarySources.length > 0) instruments.push('ema3')
+  const merged = mergeDomainData(...baseSources, ...deepDiveSources)
   return { ...computeGiveCareScore(computeDomainScores(merged), instruments), status: 'measured' }
 }
 

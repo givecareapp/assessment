@@ -188,26 +188,28 @@ describe('scoreInstrument — SDOH-6', () => {
 // scoreInstrument — EMA-3
 // ---------------------------------------------------------------------------
 describe('scoreInstrument — EMA-3', () => {
-  it('scores all-zero answers', () => {
-    const result = scoreInstrument('ema3', 'v2', { stress: 0, mood: 0, coping: 0 })
+  it('scores best state (low stress, high mood and coping) as low risk', () => {
+    const result = scoreInstrument('ema3', 'v2', { stress: 0, mood: 4, coping: 4 })
     expect(result.score).toBe(0)
     expect(result.maxScore).toBe(12)
     expect(result.riskBand).toBe('low')
   })
 
-  it('scores all-max answers', () => {
-    const result = scoreInstrument('ema3', 'v2', { stress: 4, mood: 4, coping: 4 })
+  it('scores worst state (high stress, low mood and coping) as critical risk', () => {
+    const result = scoreInstrument('ema3', 'v2', { stress: 4, mood: 0, coping: 0 })
     expect(result.score).toBe(12)
     expect(result.maxScore).toBe(12)
     expect(result.riskBand).toBe('critical')
   })
 
-  it('produces correct subscores', () => {
+  it('inverts higherIsBetter items (mood, coping) while preserving raw subscores', () => {
     const result = scoreInstrument('ema3', 'v2', { stress: 3, mood: 1, coping: 2 })
     expect(result.subscores.stress).toBe(3)
     expect(result.subscores.mood).toBe(1)
     expect(result.subscores.coping).toBe(2)
-    expect(result.score).toBe(6)
+    // deficit = 3 + (4 - 1) + (4 - 2) = 8/12 -> high
+    expect(result.score).toBe(8)
+    expect(result.riskBand).toBe('high')
   })
 })
 
