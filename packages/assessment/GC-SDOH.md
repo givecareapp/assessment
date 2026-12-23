@@ -167,9 +167,9 @@ ratio:
 ### Composite GiveCare Score (0-100, higher means more capacity)
 
 GC-SDOH-6 supplies one normalized score per domain. A completed GC-SDOH-30 branch
-refines only its matching domain. After that structural baseline exists, EMA-3
-updates GC2 from stress and GC6 from mood and coping while retaining its native
-0-100 reading. The current composite is a weighted average:
+refines only its matching domain. EMA-3 is retained as a standalone momentary
+reading (`computeEmaReading`) and is excluded from the composite. The current
+composite is a weighted average:
 
 | Domain | Weight |
 |------|--------|
@@ -194,10 +194,11 @@ are not shown to caregivers.
 
 ### Instrument Risk Bands
 
-`scoreInstrument()` also returns a per-instrument `riskBand`, grouping the raw
-deficit total by proportion of that instrument's maximum: low below 25%,
-moderate below 50%, high below 75%, critical at or above 75%. It runs on the
-raw deficit total, so its polarity is the opposite of the composite bands above.
+`scoreInstrument()` also returns a per-instrument `riskBand`, grouping the
+deficit total (inverting `higherIsBetter` items such as EMA-3 mood and coping)
+by proportion of that instrument's maximum: low below 25%, moderate below 50%,
+high below 75%, critical at or above 75%. It runs on the deficit total, so its
+polarity is the opposite of the composite bands above.
 
 These groupings are intended for operator routing of follow-up. They are not
 validated cutoffs and not a validated clinical interpretation. GC-SDOH
