@@ -57,9 +57,14 @@ describe('getConfidence', () => {
     expect(getConfidence(['gc_sdoh6', 'ema3'])).toBe('building')
   })
 
-  it('returns solid for 3+ instruments', () => {
+  it('returns solid for 3+ distinct instruments', () => {
     expect(getConfidence(['gc_sdoh6', 'ema3', 'gc_sdoh30'])).toBe('solid')
     expect(getConfidence(['a', 'b', 'c', 'd'])).toBe('solid')
+  })
+
+  it('deduplicates repeated instrument IDs when computing confidence', () => {
+    expect(getConfidence(['gc_sdoh6', 'gc_sdoh6', 'gc_sdoh6'])).toBe('early_estimate')
+    expect(getConfidence(['gc_sdoh6', 'gc_sdoh30', 'gc_sdoh6'])).toBe('building')
   })
 })
 

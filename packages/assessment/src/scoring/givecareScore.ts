@@ -44,7 +44,7 @@ export function toBand(score: number): Band {
 export type ConfidenceLevel = 'early_estimate' | 'building' | 'solid'
 
 export function getConfidence(completedInstruments: string[]): ConfidenceLevel {
-  const count = completedInstruments.length
+  const count = new Set(completedInstruments.filter(Boolean)).size
   if (count <= 1) return 'early_estimate'
   if (count === 2) return 'building'
   return 'solid'
